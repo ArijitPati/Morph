@@ -20,6 +20,8 @@ export interface UseLiveDetectionOptions {
   windowSec?: number;
   hopSec?: number;
   aggregation?: "mean" | "median" | "max" | "vote";
+  /** Backend model id — "v2_robust" (default, XGBoost) or "w2v2_aasist". */
+  model?: string;
   autoConnect?: boolean;
   onWindow?: (w: WindowResult) => void;
   onAggregation?: (agg: AggregationResult) => void;
@@ -50,6 +52,7 @@ export function useLiveDetection(options: UseLiveDetectionOptions = {}): UseLive
     windowSec = 4.0,
     hopSec,
     aggregation = "mean",
+    model = "v2_robust",
     onWindow,
     onAggregation,
   } = options;
@@ -77,7 +80,7 @@ export function useLiveDetection(options: UseLiveDetectionOptions = {}): UseLive
     return new Promise((resolve, reject) => {
       const hop = hopSec ?? windowSec;
       const wsBase = getWsBase();
-      const url = `${wsBase}/ws/detect?window_sec=${windowSec}&hop_sec=${hop}&aggregation=${aggregation}`;
+      const url = `${wsBase}/ws/detect?window_sec=${windowSec}&hop_sec=${hop}&aggregation=${aggregation}&model=${encodeURIComponent(model)}`;
       const ws = new WebSocket(url);
 
       ws.onopen = () => {
@@ -110,7 +113,7 @@ export function useLiveDetection(options: UseLiveDetectionOptions = {}): UseLive
         setIsConnected(false);
       };
     });
-  }, [windowSec, hopSec, aggregation, onWindow, onAggregation]);
+  }, [windowSec, hopSec, aggregation, model, onWindow, onAggregation]);
 
   const startStreaming = useCallback(async () => {
     if (isStreaming) return;

@@ -91,23 +91,33 @@ async def _run_window_inference(
     sr: int,
 ) -> dict[str, Any]:
     """
-    Run 132-feature + XGBoost on one window in thread executor.
+    Run one window of inference in thread executor (never blocks the WS loop).
+    - "w2v2_aasist": reuses the existing W2V2-AASIST live-window inference
+      (cached singleton) from the upload/WS detection module.
+    - anything else: 132-feature + XGBoost path (unchanged).
     Returns WindowResult dict.
     """
-    from ai_engine.features.extraction import SR, extract_features
-    from ai_engine.inference.aggregation import aggregate
-    from ai_engine.inference.model import MorphModel  # noqa: used via cache below
-
-    # Import lazily to reuse cache from pipeline
-    from ai_engine.inference.pipeline import _get_model, _validate_features
 
     def _sync() -> dict[str, Any]:
-        model = _get_model(model_version)
-        features = extract_features(chunk, sr, meta.duration_sec)
-        _validate_features(features, model.feature_names)
-        label = model.predict(features)
-        real_prob, fake_prob = model.predict_proba(features)
-        conf = real_prob if label == 0 else fake_prob
+        if model_version == "w2v2_aasist":
+            # Reuse existing implementation — no duplicated inference logic.
+            from app.routes.detection import _run_detection_sync_array
+
+            result = _run_detection_sync_array(chunk)
+            label = result.label
+            real_prob = result.real_probability
+            fake_prob = result.fake_probability
+            conf = result.confidence
+        else:
+            from ai_engine.features.extraction import extract_features
+            from ai_engine.inference.pipeline import _get_model, _validate_features
+
+            model = _get_model(model_version)
+            features = extract_features(chunk, sr, meta.duration_sec)
+            _validate_features(features, model.feature_names)
+            label = model.predict(features)
+            real_prob, fake_prob = model.predict_proba(features)
+            conf = real_prob if label == 0 else fake_prob
         return {
             "window_index": meta.index,
             "window": meta.index + 1,
@@ -135,7 +145,9 @@ async def websocket_detect(ws: WebSocket):
     """
     Real-time detection WebSocket.
 
-    Query params (optional): window_sec, hop_sec, aggregation
+    Query params (optional): window_sec, hop_sec, aggregation, model
+    (model: "v2_robust" default | "w2v2_aasist" — canonical ids shared
+    with POST /api/detection/analyze).
     Can also be configured via `config` message after connect.
     """
     # Negotiate config from query string
@@ -153,11 +165,15 @@ async def websocket_detect(ws: WebSocket):
     if aggregation not in ("mean", "median", "max", "vote"):
         aggregation = "mean"
 
-    model_version = "v2_robust"
+    # Model selection — canonical ids shared with the REST endpoints.
+    # Default preserves the existing Live Call (XGBoost) behaviour.
+    model_version = qp.get("model", "v2_robust")
+    if model_version not in ("v2_robust", "w2v2_aasist"):
+        model_version = "v2_robust"
     target_sr = 16000
 
     await ws.accept()
-    log.info("WS connected — window=%.1fs hop=%.1fs agg=%s", window_sec, hop_sec, aggregation)
+    log.info("WS connected — window=%.1fs hop=%.1fs agg=%s model=%s", window_sec, hop_sec, aggregation, model_version)
 
     # Per-connection state
     from ai_engine.inference.windowing import StreamingBuffer
@@ -171,7 +187,7 @@ async def websocket_detect(ws: WebSocket):
         await ws.send_text(json.dumps(obj))
 
     # Initial status
-    await send({"type": "status_update", "payload": {"status": "connected", "message": f"Ready — window {window_sec}s hop {hop_sec}s"}})
+    await send({"type": "status_update", "payload": {"status": "connected", "message": f"Ready — window {window_sec}s hop {hop_sec}s model {model_version}"}})
 
     try:
         while True:
@@ -202,7 +218,9 @@ async def websocket_detect(ws: WebSocket):
                         pass
                 if "aggregation" in payload and payload["aggregation"] in ("mean", "median", "max", "vote"):
                     aggregation = payload["aggregation"]
-                await send({"type": "status_update", "payload": {"status": "idle", "message": f"Config updated — window {window_sec}s hop {hop_sec}s agg {aggregation}"}})
+                if "model" in payload and payload["model"] in ("v2_robust", "w2v2_aasist"):
+                    model_version = payload["model"]
+                await send({"type": "status_update", "payload": {"status": "idle", "message": f"Config updated — window {window_sec}s hop {hop_sec}s agg {aggregation} model {model_version}"}})
                 continue
 
             if mtype == "audio_chunk":

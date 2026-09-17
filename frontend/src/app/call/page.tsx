@@ -1101,7 +1101,7 @@ export default function CallPage() {
                       className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
                     >
                       <Phone className="h-4 w-4" />
-                      Start Direct Call (Live Windowed)
+                      Live Voice Tracking
                     </button>
                   </div>
                 </motion.div>
