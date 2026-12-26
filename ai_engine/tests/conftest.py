@@ -50,6 +50,8 @@ _DATA_DEPENDENT_TESTS = {
     "TestPrediction",
     "TestPipeline",
     "TestComparisonWithPredictPy",
+    # test_streaming.py
+    "TestDetectEndToEnd",
 }
 
 

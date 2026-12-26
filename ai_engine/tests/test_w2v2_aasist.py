@@ -4,6 +4,11 @@ Unit tests for W2V2-AASIST wrapper — preprocessing, fixed length, padding, sco
 import numpy as np
 import pytest
 
+pytest.importorskip(
+    "torch",
+    reason="torch not installed (excluded from minimal CI deps)",
+)
+
 from ai_engine.inference.w2v2_aasist import TARGET_LEN, TARGET_SR, W2V2AASISTModel, pad
 
 
