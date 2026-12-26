@@ -1,0 +1,511 @@
+{
+"handoff_type": "standalone_conversation_reconstruction",
+"purpose": "Resume the exact ongoing development/debugging session for the user's Morph real-time deepfake/voice-spoof detection demo without losing technical state, decisions, rationale, or next steps.",
+"project": {
+"name": "morph",
+"domain": "Real-time deepfake/voice-spoof detection integrated into a live browser-to-browser WebRTC call.",
+"goal": "Build a demo where one participant's live audio is captured, transmitted through WebRTC, converted to 16 kHz mono Float32 PCM, streamed to a FastAPI detection WebSocket, passed through a replaceable ML model, and surfaced in the frontend as a continuously updating Risk Score plus a temporally gated fake-audio alert.",
+"stack": {
+"os_and_tools": [
+"Windows",
+"VS Code",
+"PowerShell",
+"Python virtual environment",
+"Git",
+"local coding assistant named opencode"
+],
+"frontend": "Next.js",
+"backend": "FastAPI with Uvicorn",
+"communications": "WebRTC peer-to-peer audio plus WebSocket signaling and WebSocket detection streaming",
+"model": "morph_xgboost_v2",
+"model_features": 132,
+"model_contract": "Strict name-keyed model validation"
+},
+"core_architecture": [
+"Browser microphone",
+"WebRTC",
+"remote MediaStream",
+"AudioContext / ScriptProcessorNode",
+"mono Float32 PCM",
+"16 kHz target",
+"4-second rolling inference window",
+"1-second hop",
+"ML model",
+"fake_probability",
+"temporal decision layer",
+"alert UI"
+],
+"design_principle": "Keep the model replaceable. The retrained teammate model should be swappable into the same frontend/backend streaming architecture without redesigning the call system."
+},
+"user_preferences_and_working_style": {
+"instruction_style": "User strongly prefers exact, copy-pasteable, step-by-step instructions with zero ambiguity.",
+"technical_honesty": "User explicitly wants brutally honest technical assessment rather than optimistic claims.",
+"git_safety": "User is cautious with Git. Never casually recommend destructive commands such as reset, restore, clean, forced checkout/switch, or similar operations. Preserve working state unless explicitly planned.",
+"collaboration": "User frequently relays opencode output and wants the assistant to interpret it and provide the next exact action.",
+"current_tone": "Practical, direct, reassuring when a checkpoint is genuinely verified, but no overclaiming.",
+"follow_up_style": "Prefer one clear next action rather than many speculative changes.",
+"permission": "It is acceptable to inspect code via opencode read-only and to make narrowly scoped changes when explicitly justified. Avoid unrelated refactors."
+},
+"important_model_and_signal_context": {
+"model_name": "morph_xgboost_v2",
+"feature_count": 132,
+"stream_format": "mono Float32 little-endian PCM at exactly 16 kHz",
+"upstream_requirement": "The original detect_from_array path does not resample, so upstream should ideally be 16 kHz.",
+"current_backend_behavior": "Backend tolerates other sample rates by resampling each complete inference window to 16 kHz.",
+"windowing": {
+"window_duration_seconds": 4.0,
+"hop_seconds": 1.0,
+"sample_rate_hz": 16000,
+"samples_per_window": 64000,
+"approximate_prediction_frequency": "About once per second after the first 4-second window fills"
+},
+"frontend_audio_capture": {
+"node": "ScriptProcessorNode",
+"buffer_size_samples": 4096,
+"channels": "Mono",
+"channel_used": 0,
+"chunk_duration_at_16khz_seconds": 0.256,
+"approximate_chunk_size": "About 16 KB of Float32 sample data before Base64 encoding",
+"sample_rate_behavior": "AudioContext attempts 16 kHz when possible; getUserMedia sampleRate=16000 is only a hint",
+"known_warning": "ScriptProcessorNode deprecation warning is expected and not currently a blocker. AudioWorklet migration is deferred."
+},
+"websocket_audio_payload": {
+"type": "audio_chunk",
+"payload": [
+"data: Base64 encoded Float32 PCM",
+"sample_rate: AudioContext sample rate",
+"timestamp"
+],
+"behavior": "Frontend silently drops chunks while detection WebSocket is not open."
+},
+"backend_decode": [
+"Base64 decode",
+"Validate byte length/alignment",
+"Interpret as little-endian float32",
+"Clip samples to [-1, 1]",
+"Validate sample rate against allowlist",
+"Resample whole window to 16 kHz when needed",
+"Call detect_from_array(window, sr=16000, model_version='v2')"
+],
+"backend_result": {
+"message_type": "detection_result",
+"payload_fields": [
+"label",
+"label_str",
+"confidence",
+"real_probability",
+"fake_probability",
+"chunk_duration"
+]
+}
+},
+"known_model_limitations": {
+"live_mic_behavior": {
+"known_issue": "Current live model has a false-positive/calibration problem.",
+"previous_measurement_summary": {
+"real_live_speech_median_fake_probability": 0.63,
+"fake_played_through_speaker_median_fake_probability": 0.76,
+"interpretation": "The distributions overlap heavily and do not provide a clean threshold."
+},
+"environment_issue": "Background PA/environmental noise can drive false positives.",
+"example_observation": "A prior UI screenshot showed Risk Scores around 96% and 92% under noisy conditions.",
+"model_status": "Teammates are retraining the model.",
+"important_separation": "Model/calibration quality is a separate problem from UI alert spam and should not be 'fixed' by arbitrarily changing the temporal UI thresholds."
+},
+"threshold_policy": {
+"current_temporal_thresholds": {
+"ewma_alpha": 0.4,
+"enter_fake_smoothed_probability": 0.82,
+"exit_fake_smoothed_probability": 0.55,
+"raw_fake_streak_threshold": 0.75,
+"required_consecutive_windows": 3
+},
+"status": "Engineering starting points, not scientifically validated thresholds.",
+"do_not_overfit": "Do not tune these aggressively against the currently flawed model. Evaluate the retrained model first on clean genuine speech, noisy genuine speech, synthetic/fake speech, synthetic plus noise, and different devices/speakers, then tune temporal behavior from actual distributions.",
+"teammate_proposal_rejected_as_primary_mechanism": {
+"idea": "80% first alert and 85% repeated alerts every 5 seconds",
+"assessment": "Not validated as a primary detection policy because current model calibration is unreliable.",
+"possible_future_role": "Could become a separate notification policy layered on top of the temporal state machine, but is not the current mechanism."
+}
+}
+},
+"git_and_branch_state": {
+"working_branch": "webrtc-live-demo-work",
+"current_head": "8a99d91 Build Morph AI engine, backend, and frontend",
+"other_relevant_commits": [
+"07d95c5 master/backup-local-work",
+"18295c0 older"
+],
+"critical_history": {
+"live_demo_commit_status": "The working live-demo implementation was not committed to any branch; it was preserved in stash@{0}.",
+"stash": "stash@{0}",
+"stash_description": "On webrtc-live-demo-work: WIP before inspecting EWMA hysteresis",
+"stash_content": "Contains the known-good live WebRTC/signaling/detection implementation plus untracked signaling/LAN files.",
+"stash_temporal_content": "Does not contain the old EWMA/hysteresis implementation. Read-only inspection found no old smoothing implementation in branches or stash content.",
+"restore_method": "git stash apply 'stash@{0}'",
+"stash_status": "Because apply, not pop, was used, stash@{0} remains as a safety backup."
+},
+"post_restore_worktree_summary": {
+"staged_files_count": 3,
+"staged_files": [
+"ai_engine/inference/streaming.py",
+"ai_engine/tests/test_streaming.py",
+"backend/tests/test_detection_ws.py"
+],
+"modified_unstaged_including": [
+"call/page.tsx",
+"useWebRTC.ts",
+"useDetectionSocket.ts",
+"websocket.ts",
+"detection.py",
+"main.py",
+"config.py"
+],
+"untracked_files_including": [
+"backend/app/routes/signaling.py",
+"backend/tests/test_signaling_ws.py",
+"frontend/src/services/signaling.ts",
+"frontend/src/types/signaling.ts",
+"LAN scripts"
+]
+},
+"safety_rules": [
+"Do not commit, stash, reset, restore, clean, checkout, or switch branches unless explicitly planned.",
+"Current working tree is a known-good state and should be preserved.",
+"The stash is a safety copy and should remain untouched unless needed."
+]
+},
+"webrtc_and_signaling_debugging": {
+"initial_problem": "There was confusion around ontrack firing and ICE state in chrome://webrtc-internals, plus a signaling race caused by sending join while the WebSocket was still CONNECTING.",
+"fix": {
+"signaling_send_behavior": "send() was changed to queue messages while the WebSocket is CONNECTING, then flush the queue in onopen.",
+"logging_and_status": "Logging/status/toast information was added."
+},
+"known_good_web_rtc_state": {
+"useWebRTC_behavior": [
+"Creates RTCPeerConnection with iceServers.",
+"Registers ontrack to attach the remote audio stream.",
+"Calls attachDetectionStream(remote, 'remote peer') on remote audio.",
+"Tracks ICE connection state.",
+"Tracks peer connection state.",
+"Handles offer/answer/ICE signaling.",
+"Captures local PCM."
+],
+"two_browser_localhost_test_result": [
+"Signaling connected to ws://localhost:8010/api/signaling/ws.",
+"Join was queued and then flushed.",
+"Detection tap attached to local microphone initially.",
+"Detection tap switched to remote peer when ontrack fired.",
+"Remote audio was reported live.",
+"ICE progressed checking -> connected.",
+"Peer connection progressed connecting -> connected.",
+"Both browser windows showed successful behavior."
+],
+"conclusion": "WebRTC, signaling, ICE, ontrack, remote audio delivery, and detection-tap switching are proven working in the browser-to-browser localhost test.",
+"important_direction": "Do not modify WebRTC connection logic unless a future physical-device test actually exposes a new defect."
+},
+"network_environment_history": {
+"venue_wifi": "A prior venue/college Wi-Fi test exhibited client isolation, preventing devices from communicating directly.",
+"phone_hotspot": "Previously worked for a two-laptop network test.",
+"http_secure_context_note": "Plain HTTP getUserMedia is restricted on non-localhost origins; localhost is permitted. For the LAN demo this may become relevant because microphone access on another laptop can require a secure context or browser exception depending on the exact browser/environment.",
+"home_wifi_current": "Home Wi-Fi currently allows the user's phone to reach the laptop."
+}
+},
+"temporal_detection_implementation": {
+"objective": "Eliminate alert popup spam caused by repeated FAKE model windows while preserving a continuously updated raw Risk Score.",
+"state_machine_file": "frontend/src/lib/temporalDetection.ts",
+"react_binding_file": "frontend/src/hooks/useTemporalDetection.ts",
+"test_file": "frontend/src/lib/temporalDetection.test.ts",
+"implementation": {
+"ewma": {
+"alpha": 0.4,
+"initialization": "First sample initializes the EWMA."
+},
+"entry": {
+"raw_gate": "Require 3 consecutive raw windows where fake_probability > 0.75.",
+"smoothed_gate": "EWMA must reach >= 0.82 to enter FAKE.",
+"transition": "REAL -> FAKE produces enteredFake=true exactly once."
+},
+"exit": {
+"condition": "When smoothed probability falls to <= 0.55, state can exit FAKE and return to REAL.",
+"purpose": "Hysteresis prevents rapid flapping and prevents one low model window from instantly clearing a sustained FAKE state."
+},
+"alert_semantics": "enteredFake is true only on a REAL -> FAKE transition. Sustained FAKE windows do not retrigger the alert.",
+"reset": "End-call resets detector to pristine REAL state.",
+"implementation_style": "Pure dependency-free TemporalDetector state machine plus a thin React hook using a ref to avoid render forking; process/reset callbacks are stable.",
+"timers": "None."
+},
+"tests": {
+"count": 9,
+"status": "9/9 pass",
+"cases": {
+"A": "Single 0.95 sample -> no alert.",
+"B": "0.9 repeated 3 times -> FAKE on third qualifying window.",
+"B2": "Broken raw streak resets the consecutive-window gate.",
+"C": "Sustained high windows -> exactly one enteredFake.",
+"D": "Smoothed value in approximately 0.55-0.82 holds FAKE.",
+"E": "Low stream exits FAKE, with no same-first-window shortcut.",
+"F": "After exit, a new qualifying episode can re-enter FAKE and produce exactly one transition.",
+"G": "No temporal-detector interaction preserves FAKE without repeated alerts.",
+"H": "reset() returns to pristine REAL."
+}
+},
+"page_logic_after_final_correction": {
+"file": "frontend/src/app/call/page.tsx",
+"effective_logic": [
+"setLastResult(result)",
+"setRiskScore(Math.round(result.fake_probability * 100)) on EVERY detection_result",
+"const decision = temporal.process(result.fake_probability)",
+"if (decision.enteredFake) { setAlertOpen(true) }"
+],
+"critical_ui_separation": {
+"risk_score": "Tracks raw fake_probability on every incoming detection_result and therefore can fluctuate every prediction window.",
+"alert": "Controlled only by temporal enteredFake transition.",
+"meaning": "The UI Risk Score is deliberately different from the temporal state."
+},
+"dependency": "[temporal] was already present as part of smoothing wiring; it was not introduced by the final setRiskScore placement correction.",
+"final_correction": "Moved setRiskScore outside the enteredFake conditional so Risk Score returned to the pre-smoothing behavior.",
+"constraints_respected": [
+"No WebRTC changes.",
+"No signaling changes.",
+"No PCM capture changes.",
+"No backend detection changes.",
+"No model inference changes.",
+"No temporal state-machine threshold changes.",
+"No test changes.",
+"No Git destructive operations."
+]
+},
+"behavior_verified_in_browser": [
+"Risk Score updates continuously.",
+"A single isolated high prediction does not immediately alert.",
+"Sustained suspicious predictions cause one alert.",
+"Clicking Continue Call does not cause repeated alerts during sustained FAKE state.",
+"Detector eventually exits FAKE and returns to REAL after sufficiently low evidence.",
+"A later new REAL -> FAKE episode can trigger another alert."
+]
+},
+"validation_status": {
+"completed": [
+"Temporal state machine implemented.",
+"EWMA implemented.",
+"Hysteresis implemented.",
+"Three-window raw gate implemented.",
+"Alert only on REAL -> FAKE transition.",
+"Reset on end call implemented.",
+"9/9 temporal tests pass.",
+"npx tsc --noEmit passes for the whole frontend.",
+"Local two-browser WebRTC/signaling test passes.",
+"Remote ontrack/audio path passes.",
+"Detection tap switches from local mic to remote peer.",
+"Risk Score regression fixed.",
+"Risk Score and temporal alert behavior manually verified.",
+"LAN frontend reachable from phone.",
+"LAN backend reachable from phone.",
+"Frontend WebSocket URL construction inspected and confirmed LAN-aware."
+],
+"not_completed": [
+"A complete physical two-laptop WebRTC test.",
+"Validation on the exact presentation network/college Wi-Fi.",
+"Formal calibration/tuning of temporal thresholds against the retrained model.",
+"Replacement/integration testing with the teammate's retrained model.",
+"Potential remote-stream monitoring indicator, if still desired.",
+"Potential AudioWorklet migration, deferred and non-blocking."
+]
+},
+"lan_network_investigation_current_state": {
+"home_wifi": true,
+"laptop_lan_ipv4": "192.168.100.86",
+"frontend": {
+"port": 3000,
+"binding": "0.0.0.0:3000",
+"status": "LAN-accessible"
+},
+"backend": {
+"port": 8010,
+"old_binding": "127.0.0.1:8010",
+"new_binding": "0.0.0.0:8010",
+"current_start_command": "python -m uvicorn app.main:app --host 0.0.0.0 --port 8010",
+"status": "LAN-accessible"
+},
+"tests_performed": {
+"same_laptop_backend_lan_url": {
+"url": "[http://192.168.100.86:8010](http://192.168.100.86:8010)",
+"result": "{"detail":"Not Found"}",
+"interpretation": "Success for connectivity purposes. FastAPI received the request; root route simply does not exist."
+},
+"same_laptop_frontend_lan_url": {
+"url": "[http://192.168.100.86:3000](http://192.168.100.86:3000)",
+"result": "Morph frontend loaded",
+"interpretation": "Success."
+},
+"phone_to_laptop_frontend": {
+"url": "[http://192.168.100.86:3000](http://192.168.100.86:3000)",
+"result": "Morph frontend loaded",
+"interpretation": "Success. Physical device can reach laptop over home Wi-Fi."
+},
+"phone_to_laptop_backend": {
+"url": "[http://192.168.100.86:8010](http://192.168.100.86:8010)",
+"result": "{"detail":"Not Found"}",
+"interpretation": "Success. Physical device can reach FastAPI over home Wi-Fi."
+}
+},
+"conclusions": [
+"Home Wi-Fi currently permits device-to-device communication.",
+"Windows/network path permits LAN access to the two service ports.",
+"Next.js is exposed properly.",
+"FastAPI is exposed properly.",
+"The home router is not isolating the phone from the laptop.",
+"The system is suitable for a future two-device test on this home Wi-Fi."
+],
+"remaining_network_uncertainty": "A true two-peer WebRTC call between two independent laptops has not yet been tested. The basic LAN path is proven, but the complete physical WebRTC path remains to be verified.",
+"venue_warning": "The earlier venue Wi-Fi had client isolation, so home-Wi-Fi success does not guarantee college/venue Wi-Fi success."
+},
+"frontend_lan_url_logic": {
+"source_file": "frontend/src/services/websocket.ts",
+"function": "getApiBaseUrl()",
+"current_logic_summary": [
+"First checks process.env.NEXT_PUBLIC_API_URL.",
+"If set, uses it after removing a trailing slash.",
+"Otherwise, in the browser, obtains window.location.hostname.",
+"If hostname is not localhost, 127.0.0.1, or [::1], returns http://<hostname>:8010.",
+"Otherwise falls back to http://localhost:8010."
+],
+"signaling": {
+"file": "frontend/src/services/signaling.ts",
+"construction": "${getApiBaseUrl().replace(/^http/, 'ws')}/api/signaling/ws",
+"when_evaluated": "At click time in call/page.tsx.",
+"LAN_result": "When page is loaded from [http://192.168.100.86:3000](http://192.168.100.86:3000), signaling connects to ws://192.168.100.86:8010/api/signaling/ws."
+},
+"detection": {
+"construction": "Same getApiBaseUrl().replace(/^http/, 'ws') pattern with /api/detection/ws.",
+"when_evaluated": "At render in call/page.tsx.",
+"LAN_result": "When page is loaded from [http://192.168.100.86:3000](http://192.168.100.86:3000), detection connects to ws://192.168.100.86:8010/api/detection/ws."
+},
+"env_override": {
+"status": "No frontend .env* file found and NEXT_PUBLIC_API_URL does not appear elsewhere in repository.",
+"consequence": "Hostname-derived branch currently governs."
+},
+"important_conclusion": "A second laptop opening [http://192.168.100.86:3000](http://192.168.100.86:3000) will point both WebSockets back to 192.168.100.86:8010, not to the second laptop itself. No code change is required for this."
+},
+"current_session_end_state": {
+"what_was_decided": "Stop work at the current checkpoint rather than continuing to modify code.",
+"user_question_before_end": "Whether the demo should be turned off and what needs to be saved/committed.",
+"decision": "Yes, stop the demo. Do not commit, stash, reset, or otherwise clean the current state.",
+"safe_shutdown": [
+"Stop the frontend dev server with Ctrl+C.",
+"Stop the backend with Ctrl+C.",
+"No manual file save procedure is needed beyond normal editor saves; code is already on disk."
+],
+"tomorrow_startup": [
+"cd C:\Users\Akasdip\morph",
+"git status",
+"Do not change anything merely based on status; inspect if needed.",
+"Start backend with: python -m uvicorn app.main:app --host 0.0.0.0 --port 8010",
+"Start frontend with: npm run dev"
+],
+"important_tomorrow_rule": "Keep the backend on 0.0.0.0:8010 for LAN testing. Do not revert to 127.0.0.1 before the physical two-device test.",
+"current_stop_point": "The next task is physical two-laptop end-to-end testing when a second laptop becomes available."
+},
+"next_priority": {
+"primary": "Physical two-laptop end-to-end test.",
+"reason": "All software components and LAN prerequisites that can be validated on one machine have already passed. The highest-value remaining uncertainty is actual two-peer behavior between independent devices.",
+"planned_topology": {
+"laptop_a": "Server/development laptop at 192.168.100.86.",
+"laptop_b": "Second laptop on same Wi-Fi.",
+"frontend_url_on_b": "[http://192.168.100.86:3000](http://192.168.100.86:3000)",
+"backend_target_from_b": "ws://192.168.100.86:8010",
+"do_not_use_on_b": "localhost:3000"
+},
+"test_sequence": [
+"Connect both laptops to the same network.",
+"Start FastAPI on Laptop A with host 0.0.0.0 and port 8010.",
+"Start Next.js on Laptop A.",
+"Open [http://192.168.100.86:3000](http://192.168.100.86:3000) on both browsers.",
+"Confirm the room/signaling panel reports the expected LAN signaling URL.",
+"Have one browser host/join the room and the other join.",
+"Verify signaling connects.",
+"Verify WebRTC peer connection becomes connected.",
+"Verify ontrack fires and remote audio becomes live.",
+"Verify detection tap switches to remote audio.",
+"Verify Risk Score updates.",
+"Verify temporal alert behavior under suspicious audio.",
+"Confirm Continue Call does not produce alert spam.",
+"Confirm FAKE -> REAL recovery.",
+"Confirm a second REAL -> FAKE transition can alert again."
+],
+"possible_blocker": "Browser microphone access over plain HTTP on a LAN origin may be restricted because secure-context rules generally apply; this must be tested on the actual second laptop/browser. Do not assume success or failure until tested.",
+"presentation_network_follow_up": "After home-Wi-Fi testing, separately test the exact college/venue network because the earlier venue network exhibited client isolation.",
+"after_two_laptops": "Freeze this pipeline if it works, then focus on demo hardening and teammate model integration rather than unnecessary refactoring."
+},
+"potential_future_work": {
+"model_replacement": "Integrate teammate's retrained model while keeping the current streaming and frontend contract intact.",
+"model_validation": "Compare clean real, noisy real, fake, fake+noise, device variation, and speaker variation.",
+"temporal_tuning": "Tune EWMA/hysteresis/streak thresholds only after retrained model distributions are known.",
+"remote_stream_monitoring": "Potential UI indicator showing that detection is monitoring the remote stream; not yet validated as current top priority.",
+"audio_worklet": "Eventually migrate from deprecated ScriptProcessorNode to AudioWorklet, but this is not demo-critical now.",
+"network_hardening": "Determine reliable strategy for public/college network and microphone secure-context requirements.",
+"git_hygiene": "Once the implementation is considered stable and after reviewing the mixed working tree, create a deliberate commit or commits. Do not improvise a commit now."
+},
+"semantic_model_of_key_concepts": {
+"risk_score_vs_temporal_state": {
+"risk_score": "Raw model-facing UI metric. Changes every detection result based on fake_probability.",
+"temporal_state": "Smoothed decision state used to control alert transitions.",
+"example": {
+"risk_score_sequence": "0.35 -> 0.72 -> 0.91 -> 0.83 -> 0.40",
+"temporal_state_sequence": "REAL -> REAL -> FAKE -> FAKE -> REAL"
+},
+"important_implication": "A high Risk Score does not necessarily mean the popup should immediately appear; the temporal layer intentionally filters alert transitions."
+},
+"return_to_real": "The temporal detector is not permanently FAKE. After being in FAKE, sufficiently low smoothed evidence, with hysteresis, allows it to return to REAL. This permits a later distinct suspicious episode to produce another enteredFake event.",
+"one_alert_policy": "The alert is intended to open once per REAL -> FAKE transition, not once per detection window while the raw model remains FAKE.",
+"hysteresis": "Use a higher threshold to enter FAKE than to exit FAKE, preventing rapid state flapping.",
+"consecutive_gate": "Three qualifying raw windows reduce the chance that one isolated high model prediction immediately triggers the alert."
+},
+"conversation_dynamics": {
+"user_role": "Project developer/tester who runs commands, relays terminal output, and validates behavior.",
+"assistant_role": "Technical guide/reviewer who interprets state, protects the working tree, and proposes narrowly scoped next actions.",
+"opencode_role": "Read-only or narrowly scoped coding assistant used to inspect repository details and apply explicitly authorized changes.",
+"interaction_loop": [
+"Assistant identifies exact question or hypothesis.",
+"User runs a precise command or asks opencode to inspect.",
+"User pastes result.",
+"Assistant interprets result, distinguishes verified facts from remaining uncertainty, and gives next exact action."
+],
+"trust_expectation": "Do not claim the two-laptop setup is fully proven until it is physically tested. It is currently strongly supported by LAN reachability but not completely verified."
+},
+"implicit_understandings": [
+"The current implementation is considered a working baseline and should be preserved rather than repeatedly refactored.",
+"The temporal detector is an engineering UI/decision layer, not a replacement for model calibration.",
+"The presentation demo should prioritize reliable end-to-end behavior over architectural perfection.",
+"A known model false-positive issue should not be hidden by overly aggressive temporal tuning.",
+"WebRTC/signaling logic has already been debugged extensively and should not be disturbed casually.",
+"The local LAN test with a phone meaningfully reduces network uncertainty, but two actual WebRTC peers are still required for final confirmation.",
+"The home Wi-Fi is currently cooperative, while the venue Wi-Fi may not be.",
+"The current safety stash should remain available until the working tree is safely committed later.",
+"A clean TypeScript build is a current acceptance criterion.",
+"No lint result should be inferred because the repository has no proper lint configuration; npm run lint triggers deprecated next lint interactive setup and was not used as a validation gate."
+],
+"exact_recent_user_request_and_answer_context": {
+"request": "Create a detailed lossless JSON compression of the entire conversation that captures full context, development, dynamics, explicit and implicit understandings, current state, meta-level insights, tone/approach permissions, and unresolved elements as a standalone prompt for the next work session.",
+"required_response_shape": "One comprehensive JSON object, not prose surrounding the JSON.",
+"handoff_intent": "The next assistant/session should be able to continue directly from the physical two-laptop testing checkpoint without rediscovering prior state."
+},
+"do_not_lose": [
+"IP address: 192.168.100.86",
+"Frontend LAN URL: [http://192.168.100.86:3000](http://192.168.100.86:3000)",
+"Backend LAN URL: [http://192.168.100.86:8010](http://192.168.100.86:8010)",
+"Backend LAN startup command: python -m uvicorn app.main:app --host 0.0.0.0 --port 8010",
+"Current frontend/backend URL derivation is already LAN-aware through window.location.hostname.",
+"Current temporal thresholds: alpha 0.4, enter 0.82, exit 0.55, raw gate >0.75 for 3 windows.",
+"Temporal tests: 9/9 passing.",
+"Frontend TypeScript: npx tsc --noEmit passing.",
+"Risk Score updates every detection_result.",
+"Alert opens only on enteredFake.",
+"FAKE can return to REAL, enabling a later re-alert.",
+"Current WebRTC local two-browser test is known good.",
+"Physical two-laptop test remains the next major priority.",
+"Do not commit/stash/reset/switch at the current stopping point unless explicitly planned.",
+"stash@{0} remains as a backup."
+]
+}

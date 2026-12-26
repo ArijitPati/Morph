@@ -1,0 +1,85 @@
+# =========================
+# Python environments
+# =========================
+venv/
+venv_new/
+.venv/
+
+# Python cache / compiled files
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# =========================
+# Environment / secrets
+# =========================
+.env
+.env.*
+!.env.example
+
+# =========================
+# Large datasets / temporary data
+# =========================
+data/raw/
+data/interim/
+
+# Temporary audio recordings
+*.webm
+*.wav
+*.mp3
+*.m4a
+*.ogg
+*.opus
+*.aac
+*.flac
+
+# =========================
+# Node / Next.js
+# =========================
+node_modules/
+.next/
+out/
+.turbo/
+*.tsbuildinfo
+
+# =========================
+# Build / generated files
+# =========================
+dist/
+build/
+*.log
+
+# =========================
+# IDE / OS
+# =========================
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Generated feature datasets
+data/features/*.parquet
+
+# =========================
+# Local diagnostics / experiments
+# =========================
+_diag_tmp/
+_hf_tmp/
+_hf_full/
+
+# =========================
+# Model caches
+# =========================
+.cache/
+.huggingface/
+
+# =========================
+# Large model checkpoints
+# =========================
+*.pth
+*.pt
+*.ckpt
